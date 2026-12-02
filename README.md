@@ -58,11 +58,11 @@ M3G / JSR-184
 
 JaBAI also includes development work for Mobile 3D Graphics (M3G), targeting the JSR-184 API.
 
-Benchmarks and Testing
+# Benchmarks and Testing
 
 The repository includes benchmark MIDlets and verification resources.
 
-Included benchmarks
+## Included benchmarks
 
 - JBenchmark
 - JBenchmark2
