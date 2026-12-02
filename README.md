@@ -141,7 +141,7 @@ JaBAI Webmulator is an ongoing project. Features and compatibility may change as
 
 This project is licensed under the MIT License.
 
-See "LICENSE" (LICENSE) for the full license text.
+See [LICENSE](LICENSE) for the full license text.
 
 Repository
 
