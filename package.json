@@ -1,0 +1,12 @@
+{
+  "name": "jabai-webmulator",
+  "version": "0.4.1-beta",
+  "private": true,
+  "type": "module",
+  "description": "Entirely in-house browser-based CLDC 1.1 / MIDP 2.0 J2ME emulator with JaBAI Iyot Graphics Pro Max",
+  "scripts": {
+    "serve": "python3 -m http.server 8080 --bind 127.0.0.1",
+    "test": "node ./scripts/verify-jars.mjs && node ./scripts/verify-rendering.mjs && node ./scripts/verify-m3g.mjs && node ./scripts/verify-runtime.mjs && node ./scripts/verify-compat.mjs"
+  },
+  "license": "WTFPL"
+}

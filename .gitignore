@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: WTFPL
+.DS_Store
+node_modules/
+*.log
+dih.html
+*tester*.html
+*.bak
+*.orig
+*.rej

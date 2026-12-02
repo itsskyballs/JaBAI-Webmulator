@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#eaf6ff" />
+  <meta name="description" content="JaBAI Webmulator — an experimental CLDC / MIDP browser runtime." />
+  <title>JaBAI Webmulator — TigbasonKaKaronCompany</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">J</div>
+        <div>
+          <div class="brand-name">JaBAI <span>Webmulator</span></div>
+          <div class="brand-subtitle">by TigbasonKaKaronCompany <span class="open-source">OPEN SOURCE · EXPERIMENTAL</span></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="button button-secondary" id="addJarButton" type="button">＋ Add JAR / JAD</button>
+        <input id="jarInput" type="file" accept=".jar,.jad,application/java-archive,text/vnd.sun.j2me.app-descriptor" multiple hidden />
+        <button class="button button-primary" id="bootButton" type="button" disabled>▶ Boot MIDlet</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="library-panel panel">
+        <div class="panel-heading">
+          <div>
+            <div class="eyebrow">YOUR TEST BENCH</div>
+            <h1>Game library</h1>
+          </div>
+          <span class="count-pill" id="libraryCount">0</span>
+        </div>
+        <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="Drop JAR or JAD files here, or click to browse">
+          <div class="drop-icon">⇧</div>
+          <div><strong>Drop JAR / JAD files</strong><span>or click to browse</span></div>
+        </div>
+        <div class="library-list" id="libraryList" aria-live="polite">
+          <div class="empty-library">Loading included test suites…</div>
+        </div>
+        <div class="library-footer">
+          <span class="status-dot"></span>
+          <span>Files stay in this browser session</span>
+        </div>
+      </aside>
+
+      <section class="emulator-column">
+        <section class="device-panel panel">
+          <div class="device-toolbar">
+            <div>
+              <div class="eyebrow">EMULATOR DISPLAY</div>
+              <div class="device-title" id="selectedTitle">Select a MIDlet to begin</div>
+            </div>
+            <div class="device-controls">
+              <label class="select-label" for="resolutionSelect">Resolution</label>
+              <select id="resolutionSelect" aria-label="Canvas resolution">
+                <option value="176x220">176 × 220</option>
+                <option value="240x320" selected>240 × 320</option>
+                <option value="320x240">320 × 240</option>
+                <option value="360x640">360 × 640</option>
+              </select>
+              <label class="select-label" for="scaleSelect">Scale</label>
+              <select id="scaleSelect" aria-label="Canvas scale">
+                <option value="fit" selected>Fit</option>
+                <option value="1">1×</option>
+                <option value="2">2×</option>
+                <option value="3">3×</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="device-stage" id="deviceStage">
+            <div class="phone-frame">
+              <div class="phone-speaker"></div>
+              <canvas id="screen" width="240" height="320" aria-label="J2ME device screen"></canvas>
+              <div class="phone-home"></div>
+            </div>
+          </div>
+
+          <div class="device-bottomline">
+            <div class="runtime-state"><span class="state-light" id="stateLight"></span><span id="lifecycleState">NO MIDLET LOADED</span></div>
+            <div class="screen-stats"><span id="screenSize">240 × 320</span><span class="stat-divider">·</span><span id="fpsValue">0 UI FPS</span><span class="stat-divider">·</span><span id="frameTime">0 MIDlet frames</span></div>
+          </div>
+        </section>
+
+        <section class="keypad-panel panel">
+          <div class="keypad-heading">
+            <div><div class="eyebrow">INPUT</div><h2>Device keypad</h2></div>
+            <div class="keyboard-hint">Keyboard: arrows · Enter · Backspace · 0–9 · * · #</div>
+          </div>
+          <div class="keypad">
+            <div class="dpad-wrap">
+              <button class="key dpad up" data-key="UP" aria-label="Up">▲</button>
+              <button class="key dpad left" data-key="LEFT" aria-label="Left">◀</button>
+              <button class="key dpad center" data-key="FIRE" aria-label="Select">●</button>
+              <button class="key dpad right" data-key="RIGHT" aria-label="Right">▶</button>
+              <button class="key dpad down" data-key="DOWN" aria-label="Down">▼</button>
+            </div>
+            <div class="softkeys">
+              <button class="key softkey" data-key="SOFT1">◀ Soft</button>
+              <button class="key softkey" data-key="SOFT2">Soft ▶</button>
+            </div>
+            <div class="number-pad">
+              <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button>
+              <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button>
+              <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button>
+              <button class="key" data-key="*">*</button><button class="key" data-key="0">0</button><button class="key" data-key="#">#</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <aside class="debug-column">
+        <section class="panel telemetry-panel">
+          <div class="panel-heading compact-heading">
+            <div><div class="eyebrow">RUNTIME INSPECTOR</div><h2>Telemetry</h2></div>
+            <span class="live-label"><i></i> LIVE</span>
+          </div>
+          <div class="metric-grid">
+            <div class="metric-card"><span>Loaded classes</span><strong id="classCount">0</strong></div>
+            <div class="metric-card"><span>Methods</span><strong id="methodCount">0</strong></div>
+            <div class="metric-card"><span>Opcode hits</span><strong id="opcodeCount">0</strong></div>
+            <div class="metric-card"><span>Runtime ms</span><strong id="runtimeMs">0</strong></div>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Telemetry views">
+            <button class="tab active" data-tab="events" role="tab" aria-selected="true">Events</button>
+            <button class="tab" data-tab="classes" role="tab" aria-selected="false">Classes</button>
+            <button class="tab" data-tab="apis" role="tab" aria-selected="false">API map</button>
+          </div>
+          <div class="tab-content" id="tabContent" role="tabpanel">
+            <div class="empty-state">Load a JAR to inspect its classes, bytecode and API references.</div>
+          </div>
+          <div class="telemetry-footer">
+            <button id="copyReportButton" class="text-button" type="button">Copy diagnostic report</button>
+            <button id="clearLogButton" class="text-button" type="button">Clear events</button>
+          </div>
+        </section>
+        <section class="panel iyot-panel">
+          <div class="panel-heading compact-heading">
+            <div><div class="eyebrow">IN-HOUSE 3D BACKEND</div><h2>JaBAI Iyot Graphics Pro Max</h2></div>
+            <span class="live-label" id="iyotStatus">NOT INITIALIZED</span>
+          </div>
+          <p>Native WebGL renderer · JSR-184 scene loading · MIDP Graphics compositing</p>
+          <button class="button button-secondary iyot-test-button" id="iyotTestButton" type="button">▶ Run 3D self-test</button>
+        </section>
+        <section class="panel compatibility-panel">
+          <div class="eyebrow">COMPATIBILITY NOTE</div>
+          <p>This is an experimental VM slice, not a complete Java ME implementation. JAR parsing, class-file inspection and selected bytecodes are implemented; unsupported JVM / MIDP / M3G calls are surfaced in the inspector.</p>
+          <a href="./README.md" target="_blank" rel="noreferrer">Read setup & implementation notes ↗</a>
+        </section>
+      </aside>
+    </main>
+    <footer class="app-footer"><span>JaBAI Webmulator</span><span>CLDC 1.1 · MIDP 2.0 target · Chromium prototype</span><span>Build 0.4.1 BETA</span></footer>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
