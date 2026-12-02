@@ -92,7 +92,7 @@ Benchmark results should be considered dependent on the browser, device, and cur
 Actual functionality depends on the current implementation and MIDlet compatibility.
 
 # Project Structure
-
+```
 JaBAI-Webmulator/
 ├── scripts/
 ├── src/
@@ -108,6 +108,7 @@ JaBAI-Webmulator/
 ├── README.md
 ├── index.html
 └── package.json
+```
 
 The directory structure may evolve during development.
 
