@@ -38,14 +38,14 @@ The project focuses on implementing the necessary Java ME functionality internal
 # Architecture
 
 JaBAI Webmulator is developed using independent internal components.
-
+```
 Component| Source
 Classfile Loader| "src/core/classfile.js"
 Bytecode VM| "src/core/vm.js"
 Archive Parser| "src/core/archive.js"
 Rendering Primitives| "src/core/rendering-primitives.js"
 Iyot Renderer| "src/core/iyot-renderer.js"
-
+```
 These components form the foundation of the JaBAI emulation environment. Making it lightweight and faster to load on slower networks depending on the webpage contents size.
 
 # Graphics
