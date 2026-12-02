@@ -145,10 +145,10 @@ See [LICENSE](LICENSE) for the full license text.
 
 Repository
 
-"GitHub — itsskyballs/JaBAI-Webmulator" (https://github.com/itsskyballs/JaBAI-Webmulator)
+[GitHub - itsskyballs/JaBAI-Webmulator](https://github.com/itsskyballs/JaBAI-Webmulator)
 
 ---
 
 JaBAI Webmulator - For the BAIyots of the Java ME emulation.
 
-Made with 💚 by TigbasonKaKaronCompany(Skyballs)
+Made with 💚 by TigbasonKaKaronCompany(Skyballs, that Sky Player)
