@@ -128,6 +128,7 @@ JaBAI Webmulator follows an independent development approach:
 - Implement Java ME APIs within the project.
 - Maintain an independent rendering system.
 - Avoid reliance on external emulator runtimes.
+- Ako pay gisumbagan ni BAIyot.
 - Continuously improve compatibility and performance.
 
 # Project Status
