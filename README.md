@@ -4,11 +4,11 @@
 
 An independent J2ME emulator built from scratch for the pogi and the web (`0.5.0 BETA`).
 
-
-
-
-
-
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/itsskyballs/JaBAI-Webmulator/blob/main/LICENSE)
+[![Version](https://img.shields.io/badge/version-0.5.0--BETA-blue.svg)](https://github.com/itsskyballs/JaBAI-Webmulator)
+[![Engine](https://img.shields.io/badge/engine-TubOL-brightgreen.svg)](https://github.com/itsskyballs/JaBAI-Webmulator)
+[![Runtime](https://img.shields.io/badge/runtime-J2ME%20%7C%20Web-orange.svg)](https://github.com/itsskyballs/JaBAI-Webmulator)
+[![Zero External Runtime](https://img.shields.io/badge/CheerpJ-none-success.svg)](https://github.com/itsskyballs/JaBAI-Webmulator)
 
 JaBAI Webmulator is an independent browser-based J2MagEyot(HALA BAD NA!) emulation project developed under the JaBAI ecosystem, paired with **Uyab Mobile — Esmeringhoy Mobile Interface (EMI)**.
 
