@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 const IDENTIFIER = [0xab,0x4a,0x53,0x52,0x31,0x38,0x34,0xbb,0x0d,0x0a,0x1a,0x0a];
 
 function adler32(bytes) {
@@ -10,9 +11,23 @@ function adler32(bytes) {
 }
 
 async function inflateZlib(bytes) {
-  if (typeof DecompressionStream !== 'function') throw new Error('This browser does not provide the required zlib decompressor.');
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  if (typeof DecompressionStream === 'function') {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (error) {
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        const zlib = await import('node:zlib');
+        return new Uint8Array(zlib.inflateSync(bytes));
+      }
+      throw error;
+    }
+  }
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    const zlib = await import('node:zlib');
+    return new Uint8Array(zlib.inflateSync(bytes));
+  }
+  throw new Error('This browser does not provide the required zlib decompressor.');
 }
 
 class Reader {
@@ -58,7 +73,7 @@ function parseMeshData(r) { return {vertexBuffer:r.u32(),submeshes:Array.from({l
 function checkedCount(n,what) { if(n>100000)throw new Error(`M3G ${what} count is unreasonable: ${n}.`);return n; }
 function parseObject(type, data, index) {
   const r=new Reader(data,`M3G object #${index} type ${type}`);
-  const o={id:index,type,userID:0,animationTracks:[],children:[],nativeType:({1:'AnimationController',2:'AnimationTrack',3:'Appearance',4:'Background',5:'Camera',8:'PolygonMode',9:'Group',10:'Image2D',11:'TriangleStripArray',12:'Light',13:'Material',14:'Mesh',16:'SkinnedMesh',17:'Texture2D',19:'KeyframeSequence',20:'VertexArray',21:'VertexBuffer',22:'World'})[type]||`ObjectType${type}`};
+  const o={id:index,type,userID:0,animationTracks:[],children:[],nativeType:({1:'AnimationController',2:'AnimationTrack',3:'Appearance',4:'Background',5:'Camera',6:'CompositingMode',7:'Fog',8:'PolygonMode',9:'Group',10:'Image2D',11:'TriangleStripArray',12:'Light',13:'Material',14:'Mesh',15:'MorphingMesh',16:'SkinnedMesh',17:'Texture2D',18:'Sprite3D',19:'KeyframeSequence',20:'VertexArray',21:'VertexBuffer',22:'World'})[type]||`ObjectType${type}`};
   if(type===0){o.version=[r.u8(),r.u8()];o.hasExternalReferences=r.bool();o.totalFileSize=r.u32();o.approximateContentSize=r.u32();o.authoringField=r.string();return o;}
   Object.assign(o,parseObject3D(r));
   let transformable=false,node=false;
@@ -70,6 +85,8 @@ function parseObject(type, data, index) {
     case 2:Object.assign(o,{keyframeSequence:r.u32(),animationController:r.u32(),propertyID:r.u32()});break;
     case 3:Object.assign(o,{layer:r.u8(),compositingMode:r.u32(),fog:r.u32(),polygonMode:r.u32(),material:r.u32(),textures:r.refs()});break;
     case 4:Object.assign(o,{backgroundColor:r.color4(),backgroundImage:r.u32(),backgroundImageModeX:r.u8(),backgroundImageModeY:r.u8(),cropX:r.i32(),cropY:r.i32(),cropWidth:r.i32(),cropHeight:r.i32(),depthClearEnabled:r.bool(),colorClearEnabled:r.bool()});break;
+    case 6:Object.assign(o,{depthTestEnabled:r.bool(),depthWriteEnabled:r.bool(),colorWriteEnabled:r.bool(),alphaWriteEnabled:r.bool(),blending:r.u8(),alphaThreshold:r.u8()/255,depthOffsetFactor:r.f32(),depthOffsetUnits:r.f32()});break;
+    case 7:Object.assign(o,{color:r.color3(),mode:r.u8(),density:r.f32(),near:r.f32(),far:r.f32()});break;
     case 5:{const projectionType=r.u8();o.projectionType=projectionType;if(projectionType===48)o.projectionMatrix=r.matrix();else{o.fovy=r.f32();o.aspectRatio=r.f32();o.near=r.f32();o.far=r.f32();}break;}
     case 8:Object.assign(o,{culling:r.u8(),shading:r.u8(),winding:r.u8(),twoSidedLightingEnabled:r.bool(),localCameraLightingEnabled:r.bool(),perspectiveCorrectionEnabled:r.bool()});break;
     case 9:o.childRefs=r.refs();break;
@@ -78,6 +95,7 @@ function parseObject(type, data, index) {
     case 12:Object.assign(o,{attenuationConstant:r.f32(),attenuationLinear:r.f32(),attenuationQuadratic:r.f32(),color:r.color3(),mode:r.u8(),intensity:r.f32(),spotAngle:r.f32(),spotExponent:r.f32()});break;
     case 13:Object.assign(o,{ambientColor:r.color3(),diffuseColor:r.color4(),emissiveColor:r.color3(),specularColor:r.color3(),shininess:r.f32(),vertexColorTrackingEnabled:r.bool()});break;
     case 14:Object.assign(o,parseMeshData(r));break;
+    case 15:Object.assign(o,parseMeshData(r));o.morphTargets=r.refs();o.initialWeights=Array.from({length:o.morphTargets.length},()=>r.f32());break;
     case 16:Object.assign(o,parseMeshData(r));o.skeleton=r.u32();o.bones=Array.from({length:checkedCount(r.u32(),'bone')},()=>({node:r.u32(),firstVertex:r.u32(),vertexCount:r.u32(),weight:r.i32()}));break;
     case 17:Object.assign(o,{image:r.u32(),blendColor:r.color3(),blending:r.u8(),wrappingS:r.u8(),wrappingT:r.u8(),levelFilter:r.u8(),imageFilter:r.u8()});break;
     case 19:{o.interpolation=r.u8();o.repeatMode=r.u8();o.encoding=r.u8();o.duration=r.u32();o.validRangeFirst=r.u32();o.validRangeLast=r.u32();o.componentCount=checkedCount(r.u32(),'keyframe component');o.keyframeCount=checkedCount(r.u32(),'keyframe');if(o.encoding===1||o.encoding===2){o.bias=Array.from({length:o.componentCount},()=>r.f32());o.scale=Array.from({length:o.componentCount},()=>r.f32());}o.keyframes=[];for(let i=0;i<o.keyframeCount;i++){const time=r.u32();let values=[];for(let c=0;c<o.componentCount;c++){let v=o.encoding===0?r.f32():o.encoding===1?r.u8():r.u16();if(o.encoding!==0)v=o.bias[c]+(v/(o.encoding===1?255:65535))*o.scale[c];values.push(v);}o.keyframes.push({time,values});}break;}
@@ -105,8 +123,14 @@ function linkObjects(objects) {
     if(o.colors)o.colorArray=get(o.colors);
     if(o.texCoords)o.texCoords=o.texCoords.map(t=>({...t,arrayObject:get(t.array)}));
     if(o.textures)o.textureObjects=o.textures.map(get);
+    if(o.compositingMode)o.compositingModeObject=get(o.compositingMode);
+    if(o.polygonMode)o.polygonModeObject=get(o.polygonMode);
+    if(o.fog)o.fogObject=get(o.fog);
     if(o.material)o.materialObject=get(o.material);
+    if(o.appearance)o.appearanceObject=get(o.appearance);
     if(o.image)o.imageObject=get(o.image);
+    if(o.backgroundImage)o.backgroundImageObject=get(o.backgroundImage);
+    if(o.skeleton)o.skeletonObject=get(o.skeleton);
     if(o.cameraRef)o.cameraObject=get(o.cameraRef);
     if(o.activeCamera)o.cameraObject=get(o.activeCamera);
     if(o.background)o.backgroundObject=get(o.background);

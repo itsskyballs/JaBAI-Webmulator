@@ -1,0 +1,152 @@
+<!-- SPDX-License-Identifier: MIT -->
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#e2ffe6" />
+  <meta name="description" content="JaBAI Webmulator — an experimental CLDC / MIDP browser runtime." />
+  <title>testroom - jabai webmulator 0.5.0 beta</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="top-nav">
+        <button class="button button-primary" id="emulatorViewButton" type="button" aria-pressed="true">emulator</button>
+        <button class="button button-secondary" id="debugSettingsButton" type="button" aria-pressed="false">debug settings</button>
+      </div>
+      <div class="top-actions">
+        <button class="button button-secondary mobile-shell-toggle" id="mobileShellToggle" type="button" aria-pressed="true">mobile shell: on</button>
+        <button class="button button-secondary" id="exitToEmiButton" type="button" hidden>exit to emi</button>
+      </div>
+    </header>
+
+    <main class="workspace-stage">
+      <section class="emulator-column">
+        <section class="device-panel panel">
+          <div class="device-toolbar">
+            <div class="device-title" id="selectedTitle">select a midlet to begin</div>
+            <div class="device-controls">
+              <label class="select-label" for="resolutionSelect">res</label>
+              <select id="resolutionSelect" aria-label="Canvas resolution">
+                <option value="176x220">176 x 220</option>
+                <option value="240x320" selected>240 x 320</option>
+                <option value="320x240">320 x 240</option>
+                <option value="360x640">360 x 640</option>
+              </select>
+              <label class="select-label" for="scaleSelect">scale</label>
+              <select id="scaleSelect" aria-label="Canvas scale">
+                <option value="fit" selected>fit</option>
+                <option value="1">1x</option>
+                <option value="2">2x</option>
+                <option value="3">3x</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="device-stage" id="deviceStage">
+            <div class="phone-frame">
+              <canvas id="screen" width="240" height="320" aria-label="J2ME device screen"></canvas>
+            </div>
+          </div>
+
+          <div class="device-bottomline">
+            <div class="runtime-state"><span class="state-light" id="stateLight"></span><span id="lifecycleState">no midlet loaded</span></div>
+            <div class="screen-stats"><span id="screenSize">240 x 320</span><span class="stat-divider">·</span><span id="vmFpsValue">0 vm fps</span><span class="stat-divider">·</span><span id="fpsValue">0 ui fps</span><span class="stat-divider">·</span><span id="frameTime">0 frames</span></div>
+          </div>
+        </section>
+
+        <section class="keypad-panel panel">
+          <div class="keypad">
+            <div class="dpad-wrap">
+              <button class="key dpad up" data-key="UP" aria-label="Up">▲</button>
+              <button class="key dpad left" data-key="LEFT" aria-label="Left">◀</button>
+              <button class="key dpad center" data-key="FIRE" aria-label="Select">●</button>
+              <button class="key dpad right" data-key="RIGHT" aria-label="Right">▶</button>
+              <button class="key dpad down" data-key="DOWN" aria-label="Down">▼</button>
+            </div>
+            <div class="softkeys">
+              <button class="key softkey" data-key="SOFT1">soft</button>
+              <button class="key softkey" data-key="SOFT2">soft</button>
+            </div>
+            <div class="number-pad">
+              <button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button>
+              <button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button>
+              <button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button>
+              <button class="key" data-key="*">*</button><button class="key" data-key="0">0</button><button class="key" data-key="#">#</button>
+            </div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Debug Settings Popup (no animation, rounded corners) -->
+    <div class="popup-modal" id="debugPopup" role="dialog" aria-label="debug settings popup">
+      <div class="popup-card debug-popup-card">
+        <div class="popup-header">
+          <span class="popup-title">debug settings</span>
+          <button class="button button-secondary popup-close" id="closeDebugPopup" type="button">close</button>
+        </div>
+        <div class="debug-grid">
+          <aside class="library-panel panel">
+            <div class="panel-heading">
+              <h1>game library</h1>
+              <span class="count-pill" id="libraryCount">0</span>
+            </div>
+            <div class="library-actions">
+              <button class="button button-secondary" id="addJarButton" type="button">add jar / jad</button>
+              <input id="jarInput" type="file" accept=".jar,.jad,application/java-archive,text/vnd.sun.j2me.app-descriptor" multiple hidden />
+              <button class="button button-primary" id="bootButton" type="button" disabled>boot midlet</button>
+            </div>
+            <div class="drop-zone" id="dropZone" tabindex="0" role="button" aria-label="Drop JAR or JAD files here, or click to browse">
+              <div class="drop-icon">+</div>
+              <div><strong>drop jar / jad files</strong><span>or click to browse</span></div>
+            </div>
+            <div class="library-list" id="libraryList" aria-live="polite">
+              <div class="empty-library">loading included test suites...</div>
+            </div>
+          </aside>
+
+          <aside class="debug-column">
+            <section class="panel telemetry-panel">
+              <div class="panel-heading compact-heading">
+                <h2>telemetry</h2>
+                <span class="live-label"><i></i> live</span>
+              </div>
+              <div class="metric-grid">
+                <div class="metric-card"><span>loaded classes</span><strong id="classCount">0</strong></div>
+                <div class="metric-card"><span>methods</span><strong id="methodCount">0</strong></div>
+                <div class="metric-card"><span>opcode hits</span><strong id="opcodeCount">0</strong></div>
+                <div class="metric-card"><span>runtime ms</span><strong id="runtimeMs">0</strong></div>
+              </div>
+              <div class="tabs" role="tablist" aria-label="Telemetry views">
+                <button class="tab active" data-tab="events" role="tab" aria-selected="true">events</button>
+                <button class="tab" data-tab="classes" role="tab" aria-selected="false">classes</button>
+                <button class="tab" data-tab="apis" role="tab" aria-selected="false">api map</button>
+              </div>
+              <div class="tab-content" id="tabContent" role="tabpanel">
+                <div class="empty-state">load a jar to inspect its classes, bytecode and api references.</div>
+              </div>
+              <div class="telemetry-footer">
+                <button id="copyReportButton" class="text-button" type="button">copy diagnostic report</button>
+                <button id="clearLogButton" class="text-button" type="button">clear events</button>
+              </div>
+            </section>
+            <section class="panel iyot-panel">
+              <div class="panel-heading compact-heading">
+                <h2>jabai 3d renderer</h2>
+                <span class="live-label" id="iyotStatus">not initialized</span>
+              </div>
+              <p>native webgl renderer · jsr-184 scene loading · midp graphics compositing</p>
+              <button class="button button-secondary iyot-test-button" id="iyotTestButton" type="button">run 3d self-test</button>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

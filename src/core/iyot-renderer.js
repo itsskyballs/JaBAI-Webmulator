@@ -1,13 +1,19 @@
+/* SPDX-License-Identifier: MIT */
 import { m3gIndices, m3gVertices } from './m3g.js';
 
 const mat4 = {
   identity: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-  multiply(a, b) {
-    const out = new Float32Array(16);
-    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
-      out[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+  multiplyInto(out, a, b) {
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c * 4], b1 = b[c * 4 + 1], b2 = b[c * 4 + 2], b3 = b[c * 4 + 3];
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] = a[r] * b0 + a[4 + r] * b1 + a[8 + r] * b2 + a[12 + r] * b3;
+      }
     }
     return out;
+  },
+  multiply(a, b) {
+    return mat4.multiplyInto(new Float32Array(16), a, b);
   },
   perspective(fovy, aspect, near, far) {
     const f = 1 / Math.tan((fovy * Math.PI / 180) / 2), nf = 1 / (near - far), out = new Float32Array(16);
@@ -83,15 +89,15 @@ function makeProgram(gl) {
   `);
   const fs = compileShader(gl, gl.FRAGMENT_SHADER, `
     precision mediump float; varying vec4 vColor; varying vec2 vTexCoord;
-    uniform sampler2D uTexture; uniform float uUseTexture;
-    void main(){vec4 texel=mix(vec4(1.0),texture2D(uTexture,vTexCoord),uUseTexture);gl_FragColor=vColor*texel;}
+    uniform sampler2D uTexture; uniform float uUseTexture; uniform float uAlphaThreshold; uniform float uTexBlend;
+    void main(){vec4 texel=mix(vec4(1.0),texture2D(uTexture,vTexCoord),uUseTexture);vec4 outColor=mix(vColor*texel,texel,uTexBlend*uUseTexture);if(uAlphaThreshold>0.0&&outColor.a<uAlphaThreshold)discard;gl_FragColor=outColor;}
   `);
   const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
   if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`JaBAI Iyot program link failed: ${gl.getProgramInfoLog(p) || 'unknown link error'}`);
   return {
     program: p,
     position: gl.getAttribLocation(p, 'aPosition'), color: gl.getAttribLocation(p, 'aColor'), texCoord: gl.getAttribLocation(p, 'aTexCoord'),
-    mvp: gl.getUniformLocation(p, 'uMvp'), useTexture: gl.getUniformLocation(p, 'uUseTexture'), texture: gl.getUniformLocation(p, 'uTexture')
+    mvp: gl.getUniformLocation(p, 'uMvp'), useTexture: gl.getUniformLocation(p, 'uUseTexture'), texture: gl.getUniformLocation(p, 'uTexture'), alphaThreshold: gl.getUniformLocation(p, 'uAlphaThreshold'), texBlend: gl.getUniformLocation(p, 'uTexBlend')
   };
 }
 function colorFor(appearance, vertexBuffer) {
@@ -117,7 +123,7 @@ function makeUVs(vertexBuffer, count) {
   for (let i = 0; i < count; i++) {
     const v = array.vertices[i] || [0, 0];
     out[i * 2] = (v[0] || 0) * (tc.scale || 1) + (tc.bias?.[0] || 0);
-    out[i * 2 + 1] = 1 - ((v[1] || 0) * (tc.scale || 1) + (tc.bias?.[1] || 0));
+    out[i * 2 + 1] = (v[1] || 0) * (tc.scale || 1) + (tc.bias?.[1] || 0);
   }
   return out;
 }
@@ -143,15 +149,18 @@ function rgbaImageData(image) {
 }
 
 export class IyotGraphicsProMax {
-  constructor({ width = 240, height = 320, onStatus = () => {} } = {}) {
+  constructor({ width = 240, height = 320, antialias = false, powerPreference = 'low-power', onStatus = () => {} } = {}) {
     this.canvas = document.createElement('canvas'); this.canvas.width = width; this.canvas.height = height;
-    this.gl = this.canvas.getContext('webgl', { alpha: true, antialias: true, depth: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }) || this.canvas.getContext('experimental-webgl', { alpha: true, antialias: true, depth: true, preserveDrawingBuffer: false });
+    const opts = { alpha: true, antialias: Boolean(antialias), depth: true, preserveDrawingBuffer: true, powerPreference };
+    this.gl = this.canvas.getContext('webgl', opts) || this.canvas.getContext('experimental-webgl', opts);
     if (!this.gl) throw new Error('WebGL is unavailable in this Chromium session.');
     this.glInfo = { version: this.gl.getParameter(this.gl.VERSION), renderer: this.gl.getParameter(this.gl.RENDERER), vendor: this.gl.getParameter(this.gl.VENDOR) };
     this.shader = makeProgram(this.gl); this.cache = new WeakMap(); this.textureCache = new WeakMap(); this.onStatus = onStatus;
     this.gl.useProgram(this.shader.program);
     this.whiteTexture = this.gl.createTexture(); this.gl.activeTexture(this.gl.TEXTURE0); this.gl.bindTexture(this.gl.TEXTURE_2D, this.whiteTexture); this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, 1, 1, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, new Uint8Array([255,255,255,255])); this.gl.texParameteri(this.gl.TEXTURE_2D,this.gl.TEXTURE_MIN_FILTER,this.gl.NEAREST); this.gl.texParameteri(this.gl.TEXTURE_2D,this.gl.TEXTURE_MAG_FILTER,this.gl.NEAREST); this.gl.uniform1i(this.shader.texture,0);
-    this.renderCount = 0; this.drawCalls = 0; this.triangleCount = 0; this.textureCount = 0; this.lastScene = '';
+    this.renderCount = 0; this.drawCalls = 0; this.triangleCount = 0; this.culledCalls = 0; this.textureCount = 0; this.lastScene = '';
+    this._scratchMvp = new Float32Array(16);
+    this._glState = { blend: null, depthTest: null, depthMask: null, cull: null, frontFace: null, tex: null, buffers: null };
     this.gl.enable(this.gl.DEPTH_TEST); this.gl.depthFunc(this.gl.LEQUAL); this.gl.disable(this.gl.CULL_FACE);
     this.onStatus({ state: 'ready', ...this.glInfo });
   }
@@ -160,23 +169,69 @@ export class IyotGraphicsProMax {
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
   }
   getMeshBuffers(mesh, submesh) {
-    let meshCache = this.cache.get(mesh); if (!meshCache) { meshCache = new Map(); this.cache.set(mesh, meshCache); }
-    const key = submesh || mesh.submeshes?.[0] || mesh;
-    const old = meshCache.get(key); if (old) return old;
-    const vb = mesh.vertexBufferObject, vertices = m3gVertices(vb), indices = m3gIndices(submesh?.indexBufferObject, vertices.length);
-    if (!vertices.length || !indices.length) return null;
-    const positions = new Float32Array(vertices.flat()), colors = makeVertexColors(vb, vertices.length, colorFor(submesh?.appearanceObject, vb)), uvs = makeUVs(vb, vertices.length);
+    const vb = mesh.vertexBufferObject;
+    if (!vb) return null;
+    const ib = submesh?.indexBufferObject || null;
+    const ap = submesh?.appearanceObject || null;
+    const flatShading = ap?.polygonModeObject?.shading === 164;
+    const version = `${vb._version || 0}:${vb.positionArray?._version || 0}:${vb.colorArray?._version || 0}:${vb.texCoords?.[0]?.arrayObject?._version || 0}:${ib?._version || 0}:${ap?.materialObject?._version || 0}:${flatShading?1:0}`;
+    let vbCache = this.cache.get(vb); if (!vbCache) { vbCache = new Map(); this.cache.set(vb, vbCache); }
+    const key = ib || mesh.submeshes?.[0] || vb;
+    const old = vbCache.get(key);
+    if (old && old.version === version) return old;
     const gl = this.gl;
+    if (old) {
+      gl.deleteBuffer(old.positionBuffer); gl.deleteBuffer(old.colorBuffer);
+      gl.deleteBuffer(old.uvBuffer); gl.deleteBuffer(old.indexBuffer);
+    }
+    const rawVertices = m3gVertices(vb), rawIndices = m3gIndices(ib, rawVertices.length);
+    if (!rawVertices.length || !rawIndices.length) return null;
+    const rawColors = makeVertexColors(vb, rawVertices.length, colorFor(ap, vb)), rawUvs = makeUVs(vb, rawVertices.length);
+    let positions, colors, uvs, indices;
+    if (flatShading && rawIndices.length < 20000) {
+      const triCount = Math.floor(rawIndices.length / 3);
+      positions = new Float32Array(triCount * 9);
+      colors = new Float32Array(triCount * 12);
+      uvs = new Float32Array(triCount * 6);
+      indices = new Array(triCount * 3);
+      for (let t = 0; t < triCount; t++) {
+        const i0 = rawIndices[t*3], i1 = rawIndices[t*3+1], i2 = rawIndices[t*3+2];
+        const prov = i2 * 4;
+        const r = rawColors[prov], g = rawColors[prov+1], b = rawColors[prov+2], a = rawColors[prov+3];
+        const idxList = [i0, i1, i2];
+        for (let k = 0; k < 3; k++) {
+          const vi = idxList[k], outV = t * 3 + k;
+          const v = rawVertices[vi] || [0,0,0];
+          positions[outV*3] = v[0]; positions[outV*3+1] = v[1]; positions[outV*3+2] = v[2];
+          colors[outV*4] = r; colors[outV*4+1] = g; colors[outV*4+2] = b; colors[outV*4+3] = a;
+          uvs[outV*2] = rawUvs[vi*2] || 0; uvs[outV*2+1] = rawUvs[vi*2+1] || 0;
+          indices[outV] = outV;
+        }
+      }
+    } else {
+      positions = new Float32Array(rawVertices.flat()); colors = rawColors; uvs = rawUvs; indices = rawIndices;
+    }
     const positionBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer); gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
     const colorBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, colorBuffer); gl.bufferData(gl.ARRAY_BUFFER, colors, gl.STATIC_DRAW);
     const uvBuffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, uvBuffer); gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
     const indexBuffer = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indexBuffer); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
-    const record = { positionBuffer, colorBuffer, uvBuffer, indexBuffer, indexCount: indices.length };
-    meshCache.set(key, record); return record;
+    let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+    for (let i = 0; i < positions.length; i += 3) {
+      const px = positions[i], py = positions[i + 1], pz = positions[i + 2];
+      if (px < minX) minX = px; if (px > maxX) maxX = px;
+      if (py < minY) minY = py; if (py > maxY) maxY = py;
+      if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+    }
+    const cx = (minX + maxX) * 0.5, cy = (minY + maxY) * 0.5, cz = (minZ + maxZ) * 0.5;
+    const radius = Math.hypot(maxX - cx, maxY - cy, maxZ - cz);
+    const record = { version, positionBuffer, colorBuffer, uvBuffer, indexBuffer, indexCount: indices.length, cx, cy, cz, radius };
+    vbCache.set(key, record); return record;
   }
   getTexture(textureObject) {
     if (!textureObject?.imageObject) return null;
-    const old = this.textureCache.get(textureObject); if (old) return old;
+    const texVer = `${textureObject.imageObject._version || 0}:${textureObject.wrappingS}:${textureObject.wrappingT}:${textureObject.imageFilter}:${textureObject.levelFilter}`;
+    const old = this.textureCache.get(textureObject); if (old && old.version === texVer) return old.texture;
+    if (old) this.gl.deleteTexture(old.texture);
     const rgba = rgbaImageData(textureObject.imageObject); if (!rgba) return null;
     const gl = this.gl, texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -197,7 +252,7 @@ export class IyotGraphicsProMax {
       else minFilter=imageLinear?gl.LINEAR_MIPMAP_NEAREST:gl.NEAREST_MIPMAP_NEAREST;
     }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, minFilter);
-    this.textureCache.set(textureObject, texture); this.textureCount++; return texture;
+    this.textureCache.set(textureObject, { version: texVer, texture }); if (!old) this.textureCount++; return texture;
   }
   makeCamera(world, width, height) {
     const camera = world?.cameraObject || world?.runtimeCameraObject || null;
@@ -211,19 +266,66 @@ export class IyotGraphicsProMax {
     if (!camera) cameraWorld[14] = 18;
     return mat4.multiply(projection, mat4.invert(cameraWorld));
   }
-  render(world, { targetContext = null, viewport = null, width = this.canvas.width, height = this.canvas.height, rootTransform = null } = {}) {
+  bindTarget({ width = this.canvas.width, height = this.canvas.height } = {}) {
+    this.resize(width, height);
+    const gl = this.gl;
+    gl.viewport(0, 0, width, height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.depthMask(true);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    this.drawCalls = 0;
+    this.triangleCount = 0;
+  }
+  clear(background = null, { viewport = null, width = this.canvas.width, height = this.canvas.height } = {}) {
     this.resize(width, height); const gl = this.gl;
-    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-    const background = world?.backgroundObject?.backgroundColor || world?.runtimeBackgroundColor || [0.025, 0.045, 0.08, 1];
-    gl.clearColor(background[0] ?? 0.025, background[1] ?? 0.045, background[2] ?? 0.08, background[3] ?? 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.shader.program);
     const vp = viewport || { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height };
-    gl.viewport(vp.x || 0, vp.y || 0, Math.max(1, vp.width || this.canvas.width), Math.max(1, vp.height || this.canvas.height));
-    const camera = this.makeCamera(world, vp.width || this.canvas.width, vp.height || this.canvas.height);
+    const vpW = Math.max(1, vp.width || this.canvas.width), vpH = Math.max(1, vp.height || this.canvas.height); gl.viewport(vp.x || 0, Math.max(0, this.canvas.height - (vp.y || 0) - vpH), vpW, vpH);
+    const bgColor = background?.backgroundColor || [0, 0, 0, 1];
+    let mask = 0;
+    if (background?.colorClearEnabled !== false) {
+      gl.clearColor(bgColor[0] ?? 0, bgColor[1] ?? 0, bgColor[2] ?? 0, bgColor[3] ?? 1);
+      mask |= gl.COLOR_BUFFER_BIT;
+    }
+    if (background?.depthClearEnabled !== false) {
+      gl.depthMask(true);
+      mask |= gl.DEPTH_BUFFER_BIT;
+    }
+    if (mask) gl.clear(mask);
     this.drawCalls = 0; this.triangleCount = 0;
+  }
+  compositeTo(targetContext, viewport = null) {
+    if (!targetContext) return;
+    targetContext.save();
+    targetContext.setTransform(1, 0, 0, 1, 0, 0);
+    if (viewport) {
+      const x = viewport.x || 0, y = viewport.y || 0;
+      const w = Math.max(1, viewport.width || this.canvas.width), h = Math.max(1, viewport.height || this.canvas.height);
+      targetContext.drawImage(this.canvas, x, y, w, h, x, y, w, h);
+    } else {
+      targetContext.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height);
+    }
+    targetContext.restore();
+  }
+  render(world, { targetContext = null, viewport = null, width = this.canvas.width, height = this.canvas.height, rootTransform = null, clear = true, composite = true } = {}) {
+    this.resize(width, height); const gl = this.gl;
+    const vp = viewport || { x: 0, y: 0, width: this.canvas.width, height: this.canvas.height };
+    const vpW = Math.max(1, vp.width || this.canvas.width), vpH = Math.max(1, vp.height || this.canvas.height); gl.viewport(vp.x || 0, Math.max(0, this.canvas.height - (vp.y || 0) - vpH), vpW, vpH);
+    if (clear) {
+      const background = world?.backgroundObject?.backgroundColor || world?.runtimeBackgroundColor || [0.025, 0.045, 0.08, 1];
+      gl.clearColor(background[0] ?? 0.025, background[1] ?? 0.045, background[2] ?? 0.08, background[3] ?? 1);
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      this.drawCalls = 0; this.triangleCount = 0;
+    }
+    gl.useProgram(this.shader.program);
+    const camera = this.makeCamera(world, vp.width || this.canvas.width, vp.height || this.canvas.height);
+    const mvpScratch = this._scratchMvp;
+    const st = this._glState;
+    const streamRadius = Number(world?.streamBufferRadius ?? 5);
     const visit = (node, parentMatrix, depth) => {
       if (!node || depth > 64 || node.enableRendering === false) return;
-      const model = mat4.multiply(parentMatrix, mat4.local(node));
+      const isIdentity = !node.matrix && (!node.translation || (node.translation[0]===0&&node.translation[1]===0&&node.translation[2]===0)) && (!node.scale || (node.scale[0]===1&&node.scale[1]===1&&node.scale[2]===1)) && !node.orientationAngle;
+      const model = isIdentity ? parentMatrix : mat4.multiply(parentMatrix, mat4.local(node));
       let renderNode = node;
       if(node.type===18 && node.imageObject?.pixels) {
         const iw=node.imageObject.width||1,ih=node.imageObject.height||1,w=Math.abs(node.cropWidth||iw),h=Math.abs(node.cropHeight||ih);
@@ -234,25 +336,66 @@ export class IyotGraphicsProMax {
         const submeshes = renderNode.submeshes?.length ? renderNode.submeshes : [null];
         for (const submesh of submeshes) {
           const buffers = this.getMeshBuffers(renderNode, submesh); if (!buffers) continue;
-          const mvp = mat4.multiply(camera, model); gl.uniformMatrix4fv(this.shader.mvp, false, mvp);
+          const mvp = mat4.multiplyInto(mvpScratch, camera, model);
+          // 5m-radius stream buffer + frustum culling: skip chunks well behind/outside view
+          if (buffers.radius > 0) {
+            const cw = mvp[3] * buffers.cx + mvp[7] * buffers.cy + mvp[11] * buffers.cz + mvp[15];
+            const scale = Math.max(Math.hypot(model[0], model[1], model[2]), Math.hypot(model[4], model[5], model[6]), Math.hypot(model[8], model[9], model[10])) || 1;
+            const rWorld = buffers.radius * scale + streamRadius;
+            if (world?.cameraObject?.projectionType !== 48 && cw + rWorld * 1.5 < 0) { this.culledCalls++; continue; }
+          }
+          gl.uniformMatrix4fv(this.shader.mvp, false, mvp);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffers.positionBuffer); gl.enableVertexAttribArray(this.shader.position); gl.vertexAttribPointer(this.shader.position, 3, gl.FLOAT, false, 0, 0);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffers.colorBuffer); gl.enableVertexAttribArray(this.shader.color); gl.vertexAttribPointer(this.shader.color, 4, gl.FLOAT, false, 0, 0);
           gl.bindBuffer(gl.ARRAY_BUFFER, buffers.uvBuffer); gl.enableVertexAttribArray(this.shader.texCoord); gl.vertexAttribPointer(this.shader.texCoord, 2, gl.FLOAT, false, 0, 0);
           const appearance=submesh?.appearanceObject,comp=appearance?.compositingModeObject,poly=appearance?.polygonModeObject;
           if(comp?.blending && comp.blending!==68){gl.enable(gl.BLEND);if(comp.blending===65)gl.blendFunc(gl.SRC_ALPHA,gl.ONE);else gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}else gl.disable(gl.BLEND);
           if(comp?.depthTestEnabled===false)gl.disable(gl.DEPTH_TEST);else gl.enable(gl.DEPTH_TEST);gl.depthMask(comp?.depthWriteEnabled===false?false:true);
-          if(poly?.culling===162)gl.disable(gl.CULL_FACE);else {gl.enable(gl.CULL_FACE);gl.cullFace(poly?.culling===161?gl.FRONT:gl.BACK);}if(poly?.winding===169)gl.frontFace(gl.CW);else gl.frontFace(gl.CCW);
+          if(poly?.culling===162 || (poly?.winding===169 && poly?.shading===164))gl.disable(gl.CULL_FACE);else {gl.enable(gl.CULL_FACE);gl.cullFace(poly?.culling===161?gl.FRONT:gl.BACK);}if(poly?.winding===169)gl.frontFace(gl.CW);else gl.frontFace(gl.CCW);
+          const dof = Number(comp?.depthOffsetFactor || 0), dou = Number(comp?.depthOffsetUnits || 0);
+          if (dof !== 0 || dou !== 0) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(dof, dou); } else gl.disable(gl.POLYGON_OFFSET_FILL);
+          gl.uniform1f(this.shader.alphaThreshold, Number(comp?.alphaThreshold || 0));
           const textureObject = appearance?.textureObjects?.[0] || null, texture = this.getTexture(textureObject);
           gl.uniform1f(this.shader.useTexture, texture ? 1 : 0);
+          gl.uniform1f(this.shader.texBlend, textureObject?.blending === 228 ? 1.0 : 0.0);
           gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texture || this.whiteTexture); gl.uniform1i(this.shader.texture, 0);
           gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.indexBuffer); gl.drawElements(gl.TRIANGLES, buffers.indexCount, gl.UNSIGNED_SHORT, 0);
           this.drawCalls++; this.triangleCount += buffers.indexCount / 3;
         }
       }
+      if (node.nativeType === 'Sprite3D' && node.imageObject) {
+        const img = node.imageObject, iw = Math.max(1, img.width || 1), ih = Math.max(1, img.height || 1);
+        const cw = node.cropWidth || iw, ch = node.cropHeight || ih;
+        const cx = node.cropX || 0, cy = node.cropY || 0;
+        const u0 = cx / iw, v0 = cy / ih, u1 = (cx + cw) / iw, v1 = (cy + ch) / ih;
+        const pos = new Float32Array([-0.5,-0.5,0, 0.5,-0.5,0, 0.5,0.5,0, -0.5,0.5,0]);
+        const col = new Float32Array([1,1,1,1, 1,1,1,1, 1,1,1,1, 1,1,1,1]);
+        const uvs = new Float32Array([u0,v1, u1,v1, u1,v0, u0,v0]);
+        const idx = new Uint16Array([0,1,2, 0,2,3]);
+        const mvp = this._scratchMvp;
+        mat4.multiplyInto(mvp, vp, model);
+        gl.uniformMatrix4fv(this.shader.mvp, false, mvp);
+        const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.position); gl.vertexAttribPointer(this.shader.position, 3, gl.FLOAT, false, 0, 0);
+        const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, col, gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.color); gl.vertexAttribPointer(this.shader.color, 4, gl.FLOAT, false, 0, 0);
+        const ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.texCoord); gl.vertexAttribPointer(this.shader.texCoord, 2, gl.FLOAT, false, 0, 0);
+        const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STREAM_DRAW);
+        const ap = node.appearanceObject, comp = ap?.compositingModeObject;
+        if (comp?.blending && comp.blending !== 68) { gl.enable(gl.BLEND); if (comp.blending === 65) gl.blendFunc(gl.SRC_ALPHA, gl.ONE); else gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); } else gl.disable(gl.BLEND);
+        if (comp?.depthTestEnabled === false) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST); gl.depthMask(comp?.depthWriteEnabled === false ? false : true);
+        gl.disable(gl.CULL_FACE);
+        gl.uniform1f(this.shader.alphaThreshold, Number(comp?.alphaThreshold || 0));
+        const tex = this.getTexture({ imageObject: img, wrappingS: 240, wrappingT: 240, imageFilter: 210, levelFilter: 208 });
+        gl.uniform1f(this.shader.useTexture, tex ? 1 : 0);
+        gl.uniform1f(this.shader.texBlend, 1.0);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex || this.whiteTexture); gl.uniform1i(this.shader.texture, 0);
+        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+        gl.deleteBuffer(pb); gl.deleteBuffer(cb); gl.deleteBuffer(ub); gl.deleteBuffer(ib);
+        this.drawCalls++; this.triangleCount += 2;
+      }
       for (const child of node.children || []) visit(child, model, depth + 1);
     };
     visit(world, rootTransform ? new Float32Array(rootTransform) : mat4.identity(), 0); gl.flush(); this.renderCount++; this.lastScene = world?.fileName || world?.nativeType || 'M3G World';
-    if (targetContext) { targetContext.save(); targetContext.setTransform(1, 0, 0, 1, 0, 0); targetContext.drawImage(this.canvas, 0, 0, this.canvas.width, this.canvas.height); targetContext.restore(); }
+    if (composite && targetContext) this.compositeTo(targetContext, viewport);
     const stats = { renderCount: this.renderCount, drawCalls: this.drawCalls, triangles: this.triangleCount, textures: this.textureCount, objects: world?.scene?.objectCount || 0, gl: this.glInfo };
     this.onStatus({ state: 'rendered', ...stats }); return stats;
   }
@@ -268,7 +411,7 @@ export class IyotGraphicsProMax {
     const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.position); gl.vertexAttribPointer(this.shader.position, 3, gl.FLOAT, false, 0, 0);
     const cb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cb); gl.bufferData(gl.ARRAY_BUFFER, colors, gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.color); gl.vertexAttribPointer(this.shader.color, 4, gl.FLOAT, false, 0, 0);
     const ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(8 * 2), gl.STREAM_DRAW); gl.enableVertexAttribArray(this.shader.texCoord); gl.vertexAttribPointer(this.shader.texCoord, 2, gl.FLOAT, false, 0, 0);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.whiteTexture); gl.uniform1i(this.shader.texture,0); gl.uniform1f(this.shader.useTexture, 0);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.whiteTexture); gl.uniform1i(this.shader.texture,0); gl.uniform1f(this.shader.useTexture, 0); gl.uniform1f(this.shader.alphaThreshold, 0); gl.uniform1f(this.shader.texBlend, 0);
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STREAM_DRAW);
     const model = mat4.identity(), angle = time * .0008, cs = Math.cos(angle), sn = Math.sin(angle);
     model[0] = cs; model[2] = -sn; model[8] = sn; model[10] = cs; model[12] = 0; model[13] = 0; model[14] = -4;

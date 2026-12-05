@@ -1,9 +1,10 @@
+/* SPDX-License-Identifier: MIT */
 
 export function canvasFont(fontN = {}) {
   const size = fontN.height || 12;
   const italic = (fontN.style & 2) ? 'italic ' : '';
   const bold = (fontN.style & 1) ? 'bold ' : '';
-  const family = fontN.face === 32 ? 'monospace' : 'Lato, Arial, sans-serif';
+  const family = fontN.face === 32 ? 'monospace' : 'DynaPuff, Lato, Arial, sans-serif';
   return `${italic}${bold}${size}px ${family}`;
 }
 
@@ -33,6 +34,7 @@ export function shouldClearCanvasFrame(isGameCanvas) {
 export function createRGBPainter(createCanvas) {
   let scratchCanvas = null;
   let scratchContext = null;
+  let cachedImageData = null;
   return function drawRGBPixels(target, pixels, offset, scanlength, x, y, width, height, processAlpha) {
     if (!pixels || width <= 0 || height <= 0 || width * height >= 1000000 || !Number.isFinite(scanlength)) return false;
     if (!scratchCanvas) {
@@ -46,7 +48,8 @@ export function createRGBPainter(createCanvas) {
       scratchCanvas.height = height;
       scratchContext = scratchCanvas.getContext('2d');
     }
-    const imageData = scratchContext.createImageData(width, height);
+    if (!cachedImageData || cachedImageData.width !== width || cachedImageData.height !== height) cachedImageData = scratchContext.createImageData(width, height);
+    const imageData = cachedImageData;
     const data = imageData.data;
     for (let row = 0; row < height; row++) {
       for (let col = 0; col < width; col++) {
@@ -59,6 +62,7 @@ export function createRGBPainter(createCanvas) {
       }
     }
     scratchContext.putImageData(imageData, 0, 0);
+    // drawImage, unlike putImageData, obeys the destination transform and clip.
     target.drawImage(scratchCanvas, x, y);
     return true;
   };

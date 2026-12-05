@@ -1,18 +1,36 @@
+/* SPDX-License-Identifier: MIT */
 const decoder = new TextDecoder('utf-8');
 
 function readU16(view, offset) { return view.getUint16(offset, true); }
 function readU32(view, offset) { return view.getUint32(offset, true); }
 
 async function inflateRaw(bytes) {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new Error('This Chromium build does not expose DecompressionStream. Use a current Chromium release to unpack compressed JAR entries.');
+  if (typeof DecompressionStream !== 'undefined') {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (error) {
+      // Node 18 exposes DecompressionStream without 'deflate-raw' support; fall back to node:zlib there.
+      if (typeof process !== 'undefined' && process.versions?.node) {
+        try {
+          const zlib = await import('node:zlib');
+          return new Uint8Array(zlib.inflateRawSync(bytes));
+        } catch (nodeError) {
+          throw new Error(`Could not inflate ZIP entry: ${nodeError.message}`);
+        }
+      }
+      throw new Error(`Could not inflate ZIP entry: ${error.message}`);
+    }
   }
-  try {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-    return new Uint8Array(await new Response(stream).arrayBuffer());
-  } catch (error) {
-    throw new Error(`Could not inflate ZIP entry: ${error.message}`);
+  if (typeof process !== 'undefined' && process.versions?.node) {
+    try {
+      const zlib = await import('node:zlib');
+      return new Uint8Array(zlib.inflateRawSync(bytes));
+    } catch (nodeError) {
+      throw new Error(`Could not inflate ZIP entry: ${nodeError.message}`);
+    }
   }
+  throw new Error('This Chromium build does not expose DecompressionStream. Use a current Chromium release to unpack compressed JAR entries.');
 }
 
 export async function readZip(input) {
@@ -108,7 +126,23 @@ export async function parseJar(fileOrBytes, fileName = 'uploaded.jar') {
       classes.push({ name: name.replace(/\.class$/, ''), path: name, parseError: error.message, methods: [], fields: [], constantPool: [] });
     }
   }
-  const midlets = parseMidlets(attrs);
+  const resolveEntryBytes = iconPath => {
+    if (!iconPath) return null;
+    const clean = String(iconPath).trim().replace(/^\/+/, '');
+    if (!clean) return null;
+    if (entries.has(clean)) return entries.get(clean);
+    const lower = clean.toLowerCase();
+    for (const [k, v] of entries) {
+      if (k.toLowerCase() === lower) return v;
+    }
+    return null;
+  };
+  const midlets = parseMidlets(attrs).map(m => ({
+    ...m,
+    iconBytes: resolveEntryBytes(m.icon) || resolveEntryBytes(attrs.get('midlet-icon') || '')
+  }));
+  const suiteIconPath = attrs.get('midlet-icon') || midlets[0]?.icon || '';
+  const iconBytes = resolveEntryBytes(suiteIconPath) || midlets[0]?.iconBytes || null;
   return {
     id: `${fileName}:${buffer.length}:${Math.random().toString(36).slice(2, 7)}`,
     fileName,
@@ -117,6 +151,8 @@ export async function parseJar(fileOrBytes, fileName = 'uploaded.jar') {
     manifestText,
     manifest: Object.fromEntries(attrs),
     midlets,
+    iconPath: suiteIconPath,
+    iconBytes,
     classes,
     resources: resourceEntries.map(([name, data]) => ({ name, size: data.length, data })),
     loadedAt: Date.now()

@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 const utf8 = new TextDecoder('utf-8');
 
 class Reader {

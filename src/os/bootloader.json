@@ -1,0 +1,26 @@
+{
+  "brand": "Uyab Mobile",
+  "osName": "Esmeringhoy Mobile Interface",
+  "shortName": "EMI",
+  "emulator": "JaBAI Webmulator",
+  "version": "1.0.0",
+  "defaultResolution": [240, 320],
+  "bootSplash": {
+    "title": "JaBAI Mobile Interface Shell",
+    "subtitle": "Uyab Mobile · Esmeringhoy Mobile Interface",
+    "durationMs": 6000
+  },
+  "bootintro": {
+    "frameCount": 48,
+    "framePattern": "./src/os/bootintro/frames/frame_{index}.jpg",
+    "frameIntervalMs": 200,
+    "audioUrl": "./src/os/bootintro/bootintro.mp3",
+    "audioBitrateKbps": 32
+  },
+  "daemons": [
+    "audio-daemon",
+    "storage-daemon",
+    "power-daemon",
+    "input-daemon"
+  ]
+}

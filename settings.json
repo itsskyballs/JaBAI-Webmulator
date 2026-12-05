@@ -1,0 +1,50 @@
+{
+  "MobileShell": true,
+  "emi": {
+    "keyBeep": true,
+    "beepFreqHz": 880,
+    "beepSoftkeyFreqHz": 660,
+    "beepDurationMs": 28,
+    "bootSplashSeconds": 6
+  },
+  "soundtrip": {
+    "enabled": true,
+    "soundfontUrl": "./assets/soundfonts/base.sf2",
+    "masterGain": 0.35,
+    "polyphony": 32,
+    "sampleRate": 44100,
+    "lookaheadMs": 80,
+    "scheduleIntervalMs": 20,
+    "attenuationScale": 0.4,
+    "velocityCurve": "concave",
+    "percussionChannel": 9,
+    "percussionGain": 0.72,
+    "defaultTempoBpm": 120,
+    "reverb": {
+      "enabled": true,
+      "mix": 0.14,
+      "decaySeconds": 1.1
+    }
+  },
+  "performance": {
+    "targetCpuMhz": 500,
+    "workerEnabled": true,
+    "workerThreads": 2,
+    "multiCoreWorker": true,
+    "instructionBudgetPerSlice": 500000,
+    "sliceBudgetMs": 14,
+    "jit": {
+      "enabled": true,
+      "hotThreshold": 12,
+      "inlineCache": true
+    },
+    "aot": {
+      "enabled": true,
+      "preloadClasses": true,
+      "preloadImages": true
+    },
+    "webglAntialias": false,
+    "webglPowerPreference": "low-power",
+    "telemetryIntervalMs": 500
+  }
+}

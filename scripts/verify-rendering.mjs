@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: MIT */
 import assert from 'node:assert/strict';
 import {
   canvasFont,
@@ -8,7 +9,7 @@ import {
 } from '../src/core/rendering-primitives.js';
 
 assert.equal(canvasFont({ height: 12, style: 3, face: 32 }), 'italic bold 12px monospace');
-assert.equal(canvasFont({ height: 14, style: 0, face: 64 }), '14px Lato, Arial, sans-serif');
+assert.equal(canvasFont({ height: 14, style: 0, face: 64 }), '14px DynaPuff, Lato, Arial, sans-serif');
 
 const metrics = { fontBoundingBoxAscent: 8, fontBoundingBoxDescent: 2 };
 assert.deepEqual(textAnchor(20, 30, 10, metrics, 10, 1 | 16), [15, 38]); // HCENTER + TOP

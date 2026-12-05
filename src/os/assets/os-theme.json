@@ -1,0 +1,19 @@
+{
+  "brand": "Uyab Mobile",
+  "os": "Esmeringhoy Mobile Interface",
+  "statusBarBgTop": "#103a6b",
+  "statusBarBgBottom": "#1b5da8",
+  "statusBarText": "#ffffff",
+  "titlePaneBg": "#215c9e",
+  "mainPaneBg": "#eef4fb",
+  "wallpaperTop": "#102848",
+  "wallpaperBottom": "#2d6cb5",
+  "selectionBg": "#2b7de0",
+  "selectionBorder": "#124c94",
+  "selectionText": "#ffffff",
+  "textPrimary": "#102236",
+  "textMuted": "#516982",
+  "softkeyBgTop": "#dce7f5",
+  "softkeyBgBottom": "#b8cce4",
+  "softkeyText": "#0e2744"
+}

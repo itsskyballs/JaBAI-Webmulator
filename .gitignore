@@ -1,9 +1,4 @@
-# SPDX-License-Identifier: WTFPL
+# SPDX-License-Identifier: MIT
 .DS_Store
 node_modules/
 *.log
-dih.html
-*tester*.html
-*.bak
-*.orig
-*.rej
