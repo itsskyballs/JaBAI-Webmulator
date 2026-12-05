@@ -34,7 +34,7 @@ The project focuses on implementing the necessary Java ME functionality internal
 - Custom 2D rendering primitives, `JaBAI Iyot Graphics Pro Max` WebGL M3G (`JSR-184`) renderer, and `JaBAI Soundtrip` SF2/MIDI audio engine.
 - Built-in Nokia T9 predictive & multi-tap text input (`src/core/t9.js`).
 - **Uyab Mobile — Esmeringhoy Mobile Interface (`/src/os/`)** with 6s splash + frame-sliced boot intro, EMI-only key beeps, and 10 apps (**Music**, **Videos**, **Camera**, **Gallery**, **Calendar**, **Calculator**, **Settings**, **Games**, **Internet**, **Radio**).
-- Mobile-oriented emulation development (`testroom.html` light-green high-contrast studio with **Emulator** and **Debug Settings** popup).
+- I fart
 - Runtime and compatibility verification tools.
 
 # Architecture
